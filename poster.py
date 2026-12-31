@@ -48,7 +48,7 @@ JABODETABEK_REGIONS = [
     "jabodetabek",
     # Jakarta
     "jakarta", "jaksel", "jaktim", "jakbar", "jakpus", "jakut", "dki",
-    "tebet", "kuningan", "kebayoran", "blok m", "cempaka putih", "pondok kelapa",
+    "tebet", "mega kuningan", "kuningan timur", "kuningan barat", "kuningan city", "kebayoran", "blok m", "cempaka putih", "pondok kelapa",
     "ceger", "cilangkap", "rawamangun", "matraman", "pasar minggu", "kalibata",
     "jagakarsa", "mampang", "pancoran", "setiabudi", "tanah abang", "kelapa gading",
     "sunter", "kemayoran", "palmerah", "kebon jeruk", "kembangan", "grogol", "krukut",
@@ -179,6 +179,11 @@ DAY_LIST = r"\d{1,2}(?:\s*(?:-|–|—|&|,|/|s/d|s\.d\.?|sd|dan|sampai|hingga)\s
 DATE_RE = re.compile(r"(?<![\d.:/])(" + DAY_LIST + r")\s*(" + MONTH_RE + r")(?![a-z])(?:\s*(\d{4}))?")
 NUMERIC_DATE_RE = re.compile(r"(?<!\d)(\d{1,2})[/.\-](\d{1,2})[/.\-](20\d{2})(?!\d)")
 HEADER_RE = re.compile(r"<<\s*(.*?)\s*>>")
+# "Kab. Kuningan", "Kabupaten Madiun", dst. -> luar Jabodetabek, kecuali Bogor/Bekasi/Tangerang
+KAB_RE = re.compile(r"(?<![a-z])kab(?:upaten)?\.?\s+([a-z]+)")
+KAB_OK = {"bogor", "bekasi", "tangerang"}
+# hashtag, @handle, link tidak boleh dihitung sebagai bukti wilayah (mis. #KajianSunnahJakarta)
+NOISE_RE = re.compile(r"(?:[#@]\S+|https?://\S+|t\.me/\S+|www\.\S+)")
 
 HARI_RE = {
     0: re.compile(r"(?<![a-z])senin(?![a-z])"),
@@ -513,8 +518,10 @@ def classify_kajian_category(caption, return_reason=False):
         c_luar = c_luar.replace(phrase, " ")
 
     header_jabo = bool(header and JABO_RE.search(header))
-    has_luar = (not header_jabo) and bool(LUAR_RE.search(c_luar))
-    has_jabo = header_jabo or bool(JABO_RE.search(c))
+    kab_luar = any(m.group(1) not in KAB_OK for m in KAB_RE.finditer(c_luar))
+    has_luar = (not header_jabo) and (bool(LUAR_RE.search(c_luar)) or kab_luar)
+    c_jabo = NOISE_RE.sub(" ", c)
+    has_jabo = header_jabo or bool(JABO_RE.search(c_jabo))
     has_physical = bool(PHYSICAL_RE.search(c_loc))   # longgar (masjid, pondok, dll)
     venue = bool(VENUE_RE.search(c_loc))             # ketat (alamat/jalan/peta/lokasi:)
     offline_word = bool(OFFLINE_RE.search(c))
